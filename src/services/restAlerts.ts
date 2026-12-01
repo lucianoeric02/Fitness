@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { REST_CHANNEL } from './notificationChannels';
 
 /**
  * Rest-timer alerts.
@@ -42,6 +43,7 @@ export async function scheduleRestAlert(endsAt: Date, exerciseName?: string): Pr
           title: 'Descanso concluído',
           body: exerciseName ? `Próxima série: ${exerciseName}` : 'Hora da próxima série.',
           schedule: { at: endsAt, allowWhileIdle: true },
+          channelId: REST_CHANNEL,
           autoCancel: true,
         },
       ],

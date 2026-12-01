@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="true"
@@ -15,6 +16,8 @@
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true">
 
             <intent-filter>
@@ -40,5 +43,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Rest timer: exact alarm so the end-of-rest notification fires on time with the screen off. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Plugin's SCHEDULE_EXACT_ALARM is only needed up to Android 12; 13+ uses USE_EXACT_ALARM (granted at install). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" tools:node="replace" />
     <uses-permission android:name="android.permission.VIBRATE" />
 </manifest>

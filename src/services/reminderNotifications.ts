@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import type { ScheduledNotification } from '@/domain/calc/planning';
+import { REMINDER_CHANNEL } from './notificationChannels';
 
 /**
  * Local reminder notifications (no push service, no server). Weekly
@@ -49,6 +50,7 @@ export async function syncReminderNotifications(schedule: ScheduledNotification[
       body: n.body,
       schedule: { on: { weekday: n.weekday, hour: n.hour, minute: n.minute }, allowWhileIdle: true },
       extra: { route: n.route },
+      channelId: REMINDER_CHANNEL,
       autoCancel: true,
     })),
   });

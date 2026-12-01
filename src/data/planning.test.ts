@@ -59,7 +59,7 @@ describe('local notifications (native)', () => {
     const n = await syncReminderNotifications([{ id: 100_100, reminderId: 'r', title: 'Pesagem', body: 'b', weekday: 2, hour: 7, minute: 0, route: '/x' }]);
     expect(n).toBe(1);
     expect(ln.cancel).toHaveBeenCalledWith({ notifications: [{ id: 100_201 }] }); // rest-timer id 4101 untouched
-    expect((ln.schedule.mock.calls as unknown as Array<[{ notifications: unknown[] }]>)[0]![0].notifications[0]).toMatchObject({ id: 100_100, schedule: { on: { weekday: 2, hour: 7, minute: 0 }, allowWhileIdle: true }, extra: { route: '/x' } });
+    expect((ln.schedule.mock.calls as unknown as Array<[{ notifications: unknown[] }]>)[0]![0].notifications[0]).toMatchObject({ id: 100_100, schedule: { on: { weekday: 2, hour: 7, minute: 0 }, allowWhileIdle: true }, extra: { route: '/x' }, channelId: 'reminders' });
     vi.doUnmock('@capacitor/core');
     vi.doUnmock('@capacitor/local-notifications');
   });

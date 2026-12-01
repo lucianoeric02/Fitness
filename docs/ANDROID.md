@@ -1,64 +1,93 @@
-# Instalando o Iron Track no Android
+# Iron Track no Android — build e instalação privada
 
-O APK é gerado e assinado automaticamente pelo **GitHub Actions** (gratuito e ilimitado em repositório público). Nada roda em servidor depois disso: o app funciona 100% no celular.
+App pessoal, instalado por APK (sem Google Play). Empacotado com **Capacitor 8** sobre a mesma base React/Vite: nenhuma migração de framework.
 
-## 1. Configuração única: secrets de assinatura
+## 1. Como o APK é gerado
 
-Todo APK precisa ser assinado com **a mesma chave** para instalar atualizações por cima, sem perder dados.
+O GitHub Actions (`.github/workflows/android.yml`) roda a cada envio e pode ser disparado manualmente:
 
-1. GitHub → repositório → **Settings → Secrets and variables → Actions → New repository secret**.
-2. Crie os 4 secrets com os valores do arquivo `signing/GITHUB_SECRETS.txt` (gerado localmente, **nunca** commitado):
-   - `ANDROID_KEYSTORE_BASE64`
-   - `ANDROID_KEYSTORE_PASSWORD`
-   - `ANDROID_KEY_PASSWORD`
-   - `ANDROID_KEY_ALIAS`
-3. Guarde uma cópia desse arquivo num lugar seguro (gerenciador de senhas). O GitHub não deixa ler secrets de volta.
+1. `npm ci` → `npm run typecheck` → `npm test` → `npm run build`
+2. `npx cap sync android` (copia o app para o projeto Android)
+3. `./gradlew assembleRelease` com a chave de assinatura dos secrets
+4. `apksigner verify` (falha o build se a assinatura não for válida)
+5. Publica `iron-track.apk` na release **apk-latest** (manual ou `main`) e como artefato (30 dias)
 
-Sem os secrets, o workflow ainda compila e testa o projeto, mas não gera um APK instalável.
+Custo: zero (repositório público = minutos ilimitados de Actions).
 
-## 2. Gerar o APK
-
-- **Automático**: todo push na `main` publica o APK na release `apk-latest`.
-- **Manual (qualquer branch)**: GitHub → **Actions → Android APK → Run workflow** → escolha a branch.
-
-Link fixo de download (abra no navegador do celular):
+**Link fixo de download:**
 
 ```
 https://github.com/lucianoeric02/Fitness/releases/download/apk-latest/iron-track.apk
 ```
 
-Cada build também fica disponível como artefato do workflow por 30 dias.
+**Gerar manualmente:** GitHub → Actions → *Android APK* → *Run workflow* → escolha a branch.
 
-## 3. Instalar no Xiaomi (HyperOS)
+### Assinatura (configuração única, já feita)
 
-1. Baixe `iron-track.apk` pelo link acima.
-2. Abra o arquivo. Na primeira vez, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
-3. Se o HyperOS mostrar o aviso de segurança, toque em **"Instalar mesmo assim"**.
-4. Para atualizar: baixe o novo APK e instale por cima. **Os dados são mantidos.**
+Secrets do repositório: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`. Guarde uma cópia da chave fora do GitHub (gerenciador de senhas): sem ela, uma atualização exigiria desinstalar.
 
-### Timer de descanso
+### Build local (opcional)
 
-Na primeira vez que você inicia um treino, o app pede permissão de **notificações**: permita para receber o aviso de fim do descanso com a tela bloqueada. O app usa alarme exato local (sem internet).
-
-### Recomendado no HyperOS
-
-- **Configurações → Apps → Iron Track → Economia de bateria → Sem restrições** (garante timer de descanso e lembretes nas próximas fases).
-- **Autoinício**: ativado.
-
-## Segurança dos dados
-
-- Os dados ficam no armazenamento interno do app. **Desinstalar ou "Limpar dados" apaga tudo.**
-- Use **Mais → Dados e backup → Exportar backup** com frequência (o arquivo pode ir direto para o Google Drive pelo menu de compartilhar).
-- O backup automático do Android (Google One) também pode incluir os dados do app, se estiver ativo no aparelho.
-- O repositório é público: o **código** é visível, mas nenhum dado pessoal vai para o GitHub. O APK publicado não contém dados.
-
-## Build local (opcional)
-
-Requer Android Studio (SDK 36) e JDK 21.
+Requer Android Studio (SDK 36) e JDK 21:
 
 ```bash
-npm ci && npm run cap:sync
+npm ci
+npm run cap:sync
 cd android && ./gradlew assembleDebug
+# APK: android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Um APK de debug local usa outra assinatura: não instale por cima do APK do GitHub (seria preciso desinstalar).
+⚠️ Um APK de debug local tem **outra assinatura**: não instala por cima do APK do GitHub (seria preciso desinstalar, o que apaga os dados). Para uso diário, use sempre o APK do GitHub.
+
+## 2. Instalar
+
+1. Abra o link acima no navegador do celular e baixe `iron-track.apk`.
+2. Toque no arquivo. Na primeira vez, permita **instalar apps desconhecidos** para o navegador (permissão só para essa origem).
+3. Se o HyperOS mostrar a verificação de segurança, confirme a instalação. Não é preciso desativar nenhuma proteção do sistema.
+
+## 3. Atualizar sem perder dados
+
+- Baixe o novo APK no mesmo link e instale **por cima**. Mesmo `applicationId` (`com.irontrack.app`) + mesma assinatura + `versionCode` sempre maior (número do build) = atualização normal, dados preservados.
+- O banco local é migrado automaticamente ao abrir (com transação: se algo falhar, nada é perdido e o app mostra uma tela explicando).
+- **Nunca desinstale para atualizar.** Desinstalar ou "Limpar dados" apaga tudo.
+- Rotina recomendada: **Mais → Dados e backup → Exportar backup** de vez em quando (pode salvar direto no Google Drive pelo menu de compartilhar). Fotos de progresso não entram no backup (privacidade).
+
+## 4. Permissões
+
+| Permissão | Por quê | Quando |
+| --- | --- | --- |
+| Notificações (`POST_NOTIFICATIONS`) | Fim do descanso e lembretes | Pedida no 1º treino (timer) ou ao ativar um lembrete, com explicação antes. Nunca repetida se negada. |
+| Alarme exato (`USE_EXACT_ALARM`; `SCHEDULE_EXACT_ALARM` só até Android 12) | Disparar o fim do descanso no segundo certo com a tela apagada | Concedida na instalação; sem pop-up |
+| `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` | Reagendar lembretes após reiniciar o celular | Automática |
+| Vibração | Aviso tátil do fim do descanso | Automática |
+| Internet | Padrão do Capacitor; o app **não** envia dados (sem analytics, sem servidor) | — |
+
+**Não pedimos** câmera, galeria/armazenamento, localização ou contatos: fotos são escolhidas pelo seletor do próprio Android, que não exige permissão.
+
+## 5. Experiência Android
+
+- **Retrato fixo** (`screenOrientation="portrait"`), tela cheia edge-to-edge com áreas seguras (`SystemBars` → variáveis CSS `--safe-area-inset-*`), barra de status com ícones claros.
+- **Ícone adaptativo** (halter lime sobre fundo escuro, com versão monocromática para ícones temáticos) e **splash** escura sem logo do Capacitor.
+- **Teclado**: `adjustResize`; campos numéricos usam teclado numérico com vírgula; o campo em foco rola para ficar visível; a barra inferior se esconde enquanto você digita.
+- **Botão/gesto voltar**: fecha janelas abertas antes de sair da tela; formulários com alterações pedem confirmação.
+- **Offline**: tudo empacotado no APK; banco local (IndexedDB) persistente.
+- **Canais de notificação**: *Timer de descanso* (alta prioridade, aparece na tela e vibra) e *Lembretes* (prioridade normal). Ajustáveis em Configurações → Apps → Iron Track → Notificações.
+
+## 6. Xiaomi / HyperOS (Note 15 Pro)
+
+O comportamento muda entre versões do HyperOS/Android, então ajuste só se notar problema:
+
+- **Timer e lembretes atrasando com a tela apagada** → Configurações → Apps → Iron Track → **Economia de bateria → Sem restrições**. (Não é preciso desativar a economia de bateria do sistema todo.)
+- **Notificação sem som/sem aparecer na tela** → Configurações → Apps → Iron Track → Notificações → *Timer de descanso* → permitir pop-up/som.
+- **Lembretes param após reiniciar** → em algumas versões, ativar **Início automático** para o app.
+- **App fechado ao alternar** → o estado do treino e do timer é salvo no banco a cada ação e o timer usa horário absoluto: ao reabrir, tudo continua de onde parou. Opcional: "travar" o app na tela de recentes.
+- **Tela apaga durante o treino** → o app ainda não mantém a tela ligada; ajuste o tempo de bloqueio do sistema se preferir.
+
+## 7. Checklist após instalar uma atualização
+
+1. Abre direto no Início, com seus dados.
+2. Navegação pelas 5 abas e o gesto voltar.
+3. Registrar água (+300) e desfazer.
+4. Iniciar um treino, concluir uma série, bloquear a tela e esperar o fim do descanso → notificação.
+5. Modo avião ligado: app abre e registra normalmente.
+6. Fechar o app (tirar dos recentes) e reabrir: dados e treino em andamento preservados.

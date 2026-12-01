@@ -12,6 +12,7 @@ import { db, requestPersistentStorage } from './data/db';
 import { ensureExerciseCatalog } from './data/repos/exercises';
 import { ensureNutritionData } from './data/repos/foods';
 import { ensureDefaultReminders } from './data/repos/planning';
+import { ensureNotificationChannels } from './services/notificationChannels';
 
 const root = createRoot(document.getElementById('root')!);
 
@@ -26,6 +27,7 @@ async function boot() {
     return;
   }
   void requestPersistentStorage();
+  void ensureNotificationChannels();
   root.render(
     <StrictMode>
       <ToastProvider>
