@@ -4,4 +4,5 @@
     <string name="title_activity_main">Iron Track</string>
     <string name="package_name">com.irontrack.app</string>
     <string name="custom_url_scheme">com.irontrack.app</string>
+    <string name="widget_today_description">Treino, calorias, água e objetivo de hoje</string>
 </resources>

@@ -60,6 +60,12 @@ jobs:
         if: env.HAS_KEYSTORE != 'true'
         run: echo "::warning::ANDROID_KEYSTORE_BASE64 secret not set. The APK will be built to validate the project but will NOT be installable. See docs/ANDROID.md."
 
+      - name: Native unit tests (widget)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest
+
       - name: Build release APK
         working-directory: android
         env:

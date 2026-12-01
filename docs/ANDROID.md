@@ -83,7 +83,29 @@ O comportamento muda entre versões do HyperOS/Android, então ajuste só se not
 - **App fechado ao alternar** → o estado do treino e do timer é salvo no banco a cada ação e o timer usa horário absoluto: ao reabrir, tudo continua de onde parou. Opcional: "travar" o app na tela de recentes.
 - **Tela apaga durante o treino** → o app ainda não mantém a tela ligada; ajuste o tempo de bloqueio do sistema se preferir.
 
-## 7. Checklist após instalar uma atualização
+## 7. Widget "Hoje" na tela inicial
+
+**Adicionar:** pressione e segure um espaço vazio da tela inicial → *Widgets* → **Iron Track · Hoje** → arraste (tamanho padrão 4×2, redimensionável).
+
+**Mostra**, nesta ordem de prioridade: treino de hoje (em andamento / concluído / planejado / próximo da sequência / descanso) → calorias consumidas/meta → água consumida/meta → objetivo principal (%). Em alturas pequenas o objetivo é ocultado primeiro.
+
+**Toques:** treino → aba Treino; calorias → Nutrição; água → Hidratação; objetivo → Objetivos; resto → Início.
+
+**Como os dados chegam (arquitetura):**
+
+- O widget **não lê o banco**: o banco fica dentro do WebView (IndexedDB), inacessível ao código nativo. O app calcula um pequeno resumo com as mesmas funções do Início (`src/domain/calc/widget.ts`) e o entrega a um plugin local (`IronWidgetPlugin.java`), que o guarda em `SharedPreferences` privadas e redesenha o widget (`TodayWidgetProvider.java`).
+- O resumo só é reenviado quando o conteúdo muda (registrar água, refeição, série, objetivo…).
+- Java + `RemoteViews` clássicos: **sem Kotlin, Compose/Glance ou dependências novas**. Nada sai do aparelho.
+
+**Limitações (do próprio Android, não um defeito):**
+
+- **Não é tempo real.** O widget só reflete o que o app enviou. Registrou algo? Atualiza na hora, porque o app estava aberto. Fora do app, nada muda até a próxima abertura.
+- **Virada do dia:** um alarme inexato e sem despertar o aparelho redesenha o widget no início do dia (respeitando a "virada do dia" configurada). Como ele não acorda o celular, pode chegar alguns minutos depois. Até você abrir o app no novo dia, calorias/água aparecem zeradas e o treino pede "Abra o app para atualizar o treino" (a sequência pode ter mudado).
+- **Bateria:** sem atualização periódica (`updatePeriodMillis = 0`), sem serviço em segundo plano, sem rede.
+- **Primeira vez:** logo após instalar, o widget mostra "Abra o Iron Track…" até o app ser aberto uma vez.
+- **HyperOS:** o tamanho de célula e o arredondamento variam por launcher; se o widget não aparecer na lista, reinicie o launcher (ou o aparelho) após atualizar o APK.
+
+## 8. Checklist após instalar uma atualização
 
 1. Abre direto no Início, com seus dados.
 2. Navegação pelas 5 abas e o gesto voltar.
@@ -91,3 +113,4 @@ O comportamento muda entre versões do HyperOS/Android, então ajuste só se not
 4. Iniciar um treino, concluir uma série, bloquear a tela e esperar o fim do descanso → notificação.
 5. Modo avião ligado: app abre e registra normalmente.
 6. Fechar o app (tirar dos recentes) e reabrir: dados e treino em andamento preservados.
+7. Widget: registrar +300 ml no app e ver a água mudar no widget; tocar em cada linha abre a tela certa.

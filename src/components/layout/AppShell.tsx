@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { useEditingFocus } from '@/hooks/useEditingFocus';
 import { ReminderSync } from '@/features/planning/ReminderSync';
+import { WidgetSync } from '@/features/widget/WidgetSync';
 import { RestTimerBar } from '@/features/workout/RestTimerBar';
 import { BottomNavigation } from './BottomNavigation';
 
@@ -23,6 +24,7 @@ export function AppShell() {
         </div>
       </main>
       <ReminderSync />
+      <WidgetSync />
       <RestTimerBar hidden={editing} />
       <BottomNavigation hidden={editing} />
     </div>
