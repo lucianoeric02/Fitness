@@ -158,3 +158,20 @@ export function validateFoodNutrients(n: Nutrients): string | null {
   if ((n.fiberG ?? 0) > 100) return 'Fibras não podem passar de 100 g por 100 g.';
   return null;
 }
+
+/** Nutrients of a meal template using current catalog values; missing foods are reported, not guessed. */
+export function templateNutrients(
+  items: ReadonlyArray<{ foodId: string; grams: number }>,
+  foods: ReadonlyArray<{ id: string; per100g: Nutrients }>,
+): { totals: Nutrients; missing: number } {
+  let missing = 0;
+  const parts = items.map((i) => {
+    const f = foods.find((x) => x.id === i.foodId);
+    if (!f) {
+      missing += 1;
+      return { nutrients: { ...ZERO_NUTRIENTS } };
+    }
+    return { nutrients: scaleNutrients(f.per100g, i.grams) };
+  });
+  return { totals: sumNutrients(parts), missing };
+}

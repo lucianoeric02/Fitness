@@ -23,6 +23,7 @@ import { db, TABLE_NAMES } from '@/data/db';
 import { saveTextFile } from '@/services/fileExport';
 import { removeSeedExercises } from '@/data/repos/exercises';
 import { removeSeedFoods } from '@/data/repos/foods';
+import { checkIntegrity, repairIntegrity, type IntegrityIssue } from '@/data/integrity';
 import { formatNumber } from '@/lib/numbers';
 
 export function DataPage() {
@@ -36,6 +37,9 @@ export function DataPage() {
   const seedCount = useLiveQuery(async () => (await db.exercises.toArray()).filter((e) => e.isSeed && !e.archivedAt).length, []);
   const seedFoodCount = useLiveQuery(async () => (await db.foods.toArray()).filter((f) => f.isSeed && !f.archivedAt).length, []);
   const [confirmSeedFoods, setConfirmSeedFoods] = useState(false);
+  const [issues, setIssues] = useState<IntegrityIssue[] | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [confirmRepair, setConfirmRepair] = useState(false);
 
   const totalRecords = useLiveQuery(async () => {
     const counts = await Promise.all(TABLE_NAMES.map((t) => db.table(t).count()));
@@ -122,6 +126,48 @@ export function DataPage() {
           </Card>
         )}
 
+        <Card className="flex flex-col gap-3">
+          <SectionHeader title="Integridade dos dados" />
+          <p className="text-caption text-muted">Procura registros órfãos, duplicados ou inconsistentes. A verificação só lê; correções só acontecem se você confirmar.</p>
+          <Button
+            variant="secondary"
+            block
+            loading={checking}
+            onClick={async () => {
+              setChecking(true);
+              try {
+                setIssues(await checkIntegrity());
+              } catch (e) {
+                console.error(e);
+                toast.error('Não foi possível verificar os dados.');
+              } finally {
+                setChecking(false);
+              }
+            }}
+          >
+            Verificar integridade
+          </Button>
+          {issues && issues.length === 0 && <p className="text-caption text-accent">Nenhum problema encontrado.</p>}
+          {issues && issues.length > 0 && (
+            <>
+              <ul className="flex flex-col gap-1.5 text-caption">
+                {issues.map((i) => (
+                  <li key={i.key} className="flex justify-between gap-3">
+                    <span className="text-muted">{i.label}</span>
+                    <b className="tabular text-ink">{i.count}</b>
+                  </li>
+                ))}
+              </ul>
+              {issues.some((i) => i.fix) && (
+                <Button block onClick={() => setConfirmRepair(true)}>
+                  Corrigir problemas
+                </Button>
+              )}
+              {issues.some((i) => !i.fix) && <p className="text-xs text-faint">Itens sem correção automática precisam de revisão manual (editar ou excluir o registro).</p>}
+            </>
+          )}
+        </Card>
+
         <Card className="flex flex-col gap-3 border-danger/20">
           <SectionHeader title="Zona de risco" />
           <Button variant="danger" block icon={<Trash2 className="size-5" />} onClick={() => setConfirmWipe(true)}>
@@ -144,6 +190,9 @@ export function DataPage() {
                 contém <b className="text-ink">{formatNumber(pendingStats.totalRecords)} registros</b>.
               </p>
               <p className="mt-2">Todos os dados atuais deste aparelho serão substituídos. Isso não pode ser desfeito.</p>
+              <Button variant="secondary" size="sm" className="mt-3" icon={<Download className="size-4" />} onClick={() => void onExport()}>
+                Exportar dados atuais antes
+              </Button>
             </>
           ) : null
         }
@@ -171,6 +220,38 @@ export function DataPage() {
           const r = await removeSeedExercises();
           setConfirmSeed(false);
           toast.success(`${r.deleted} removidos${r.archived ? `, ${r.archived} arquivados (em uso)` : ''}.`);
+        }}
+      />
+      <ConfirmSheet
+        open={confirmRepair}
+        onClose={() => setConfirmRepair(false)}
+        destructive={false}
+        title="Corrigir dados?"
+        confirmLabel="Corrigir"
+        description={
+          <>
+            <ul className="list-disc pl-5">
+              {(issues ?? [])
+                .filter((i) => i.fix)
+                .map((i) => (
+                  <li key={i.key}>
+                    {i.label}: {i.fix}.
+                  </li>
+                ))}
+            </ul>
+            <p className="mt-2">Recomendado: exporte um backup antes.</p>
+          </>
+        }
+        onConfirm={async () => {
+          try {
+            const n = await repairIntegrity();
+            setConfirmRepair(false);
+            setIssues(await checkIntegrity());
+            toast.success(`${n} registro${n === 1 ? '' : 's'} corrigido${n === 1 ? '' : 's'}.`);
+          } catch (e) {
+            console.error(e);
+            toast.error('A correção falhou; nenhum dado foi alterado.');
+          }
         }}
       />
       <ConfirmSheet

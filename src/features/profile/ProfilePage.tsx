@@ -7,6 +7,7 @@ import { ListGroup, ListRow } from '@/components/ui/List';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { LoadingScreen } from '@/components/ui/States';
 import { ACTIVITY_LABELS, EXPERIENCE_LABELS } from '@/domain/catalog';
+import { initialWeight as initialWeightOf } from '@/domain/calc/weight';
 import { useCompositionHistory, useGoalViews, useProfile, useWeightHistory } from '@/hooks/data';
 import { useToday } from '@/hooks/useToday';
 import { ageOn, formatShortDay } from '@/lib/dates';
@@ -25,7 +26,7 @@ export function ProfilePage() {
   const fatGoal = active.find((g) => g.goal.kind === 'body_fat')?.goal;
   const current = weights[0];
   // Initial weight: the weight goal's starting point; otherwise the first weigh-in.
-  const initialWeight = weightGoal?.startValue ?? weights[weights.length - 1]?.weightKg;
+  const initialWeight = initialWeightOf(active.map((g) => g.goal), weights);
   const latestFat = composition.find((c) => c.bodyFatPct !== undefined);
   const latestMuscle = composition.find((c) => c.muscleMassKg !== undefined);
   const facts = [

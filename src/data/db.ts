@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
+import { migrateExerciseV3, migrateFoodV4, migrateGoalV1, migrateMealTemplateV4, migrateTemplateV3 } from './migrations';
 import type {
   MealDefinition,
   ProgressPhoto,
@@ -102,19 +103,13 @@ export class IronTrackDB extends Dexie {
           .table('workoutTemplates')
           .toCollection()
           .modify((t) => {
-            if (t.active === undefined) t.active = !t.archivedAt;
+            Object.assign(t, migrateTemplateV3(t));
           });
         await tx
           .table('exercises')
           .toCollection()
           .modify((e) => {
-            e.movementType ??= 'compound';
-            e.defaultSets ??= 3;
-            e.repMin ??= 8;
-            e.repMax ??= 12;
-            e.restSec ??= 90;
-            e.alternativeIds ??= [];
-            e.secondaryMuscles ??= [];
+            Object.assign(e, migrateExerciseV3(e));
           });
       });
 
@@ -127,16 +122,13 @@ export class IronTrackDB extends Dexie {
           .table('foods')
           .toCollection()
           .modify((f) => {
-            f.category ??= 'other';
-            f.unit ??= 'g';
-            f.servings ??= [];
-            f.favorite ??= false;
+            Object.assign(f, migrateFoodV4(f));
           });
         await tx
           .table('mealTemplates')
           .toCollection()
           .modify((t) => {
-            t.items = (t.items ?? []).map((i: { foodName?: string }) => ({ ...i, foodName: i.foodName ?? 'Alimento' }));
+            Object.assign(t, migrateMealTemplateV4(t));
           });
       });
 
@@ -148,16 +140,7 @@ export class IronTrackDB extends Dexie {
   }
 }
 
-/** Maps a v1 goal record to the v2 shape. Used by the DB upgrade and backup import. */
-export function migrateGoalV1(g: Record<string, unknown>): Record<string, unknown> {
-  const statusMap: Record<string, string> = { achieved: 'completed', archived: 'paused' };
-  const kindMap: Record<string, string> = { lift: 'performance', custom: 'conditioning' };
-  return {
-    ...g,
-    status: statusMap[g.status as string] ?? g.status,
-    kind: kindMap[g.kind as string] ?? g.kind,
-  };
-}
+export { migrateGoalV1 } from './migrations';
 
 export const db = new IronTrackDB();
 

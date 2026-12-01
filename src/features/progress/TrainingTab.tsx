@@ -12,6 +12,10 @@ import { db } from '@/data/db';
 import { getSettings } from '@/data/repos/profile';
 import { e1rmSeries, setsByMuscle, trainingByWeek, weekStarts, weeklyConsistency } from '@/domain/calc/analytics';
 import { MUSCLE_LABELS } from '@/domain/exerciseCatalog';
+import { recordEvents } from '@/domain/calc/records';
+import type { PrKind } from '@/domain/calc/workout';
+
+export const PR_SHORT: Record<PrKind, string> = { heaviest: 'maior carga', e1rm: 'melhor 1RM', reps: 'mais reps' };
 import type { SessionExercise, SetRecord, WorkoutSession } from '@/domain/models';
 import { useToday } from '@/hooks/useToday';
 import { addDays, formatShortDay, parseDayKey, startOfWeek, type DayKey } from '@/lib/dates';
@@ -33,26 +37,6 @@ export function useTrainingData() {
     const [items, sets, settings] = await Promise.all([db.sessionExercises.where('sessionId').anyOf(ids).toArray(), db.sets.where('sessionId').anyOf(ids).toArray(), getSettings()]);
     return { sessions, items, sets: sets.filter((s) => s.completedAt), weekStartsOn: settings.weekStartsOn };
   }, []);
-}
-
-/** Sessions where an exercise's best estimated 1RM beat all earlier sessions (first session excluded). */
-export function recordsTimeline(data: TrainingData): Array<{ day: DayKey; exercise: string; e1rm: number }> {
-  const out: Array<{ day: DayKey; exercise: string; e1rm: number }> = [];
-  const byExercise = new Map<string, SessionExercise[]>();
-  for (const i of data.items) byExercise.set(i.exerciseId, [...(byExercise.get(i.exerciseId) ?? []), i]);
-  const sessionById = new Map(data.sessions.map((s) => [s.id, s]));
-  for (const items of byExercise.values()) {
-    const history = items
-      .map((i) => ({ session: sessionById.get(i.sessionId)!, sets: data.sets.filter((s) => s.sessionExerciseId === i.id), name: i.exerciseName }))
-      .filter((h) => h.session);
-    const series = e1rmSeries(history);
-    let best = 0;
-    series.forEach((p, idx) => {
-      if (idx > 0 && p.value > best) out.push({ day: p.day, exercise: history.find((h) => h.session.day === p.day)?.name ?? '', e1rm: p.value });
-      best = Math.max(best, p.value);
-    });
-  }
-  return out.sort((a, b) => (a.day < b.day ? 1 : -1));
 }
 
 export function TrainingTab() {
@@ -100,7 +84,7 @@ export function TrainingTab() {
           .filter((h) => h.session),
       )
     : [];
-  const records = recordsTimeline(data).filter((r) => r.day >= from).slice(0, 6);
+  const records = recordEvents(data.sessions, data.items, data.sets).filter((r) => r.day >= from).slice(0, 6);
   const label = (w: DayKey) => `${parseDayKey(w).getDate()}/${parseDayKey(w).getMonth() + 1}`;
 
   return (
@@ -171,14 +155,14 @@ export function TrainingTab() {
       <Card>
         <SectionHeader icon={<Trophy className="size-4 text-accent" />} title="Recordes no período" />
         {records.length === 0 ? (
-          <p className="text-body text-muted">Nenhum recorde novo no período. Recordes comparam cada treino com todos os anteriores do mesmo exercício.</p>
+          <p className="text-body text-muted">Nenhum recorde novo no período. Recordes comparam cada treino com todos os anteriores do mesmo exercício (maior carga, melhor 1RM estimado ou mais repetições).</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {records.map((r) => (
-              <li key={`${r.day}-${r.exercise}`} className="flex justify-between gap-3 text-body">
+              <li key={`${r.sessionId}-${r.exerciseId}`} className="flex justify-between gap-3 text-body">
                 <span className="min-w-0 truncate">{r.exercise}</span>
-                <span className="tabular shrink-0 text-caption text-muted">
-                  1RM ~{formatNumber(r.e1rm, 1)} kg · {formatShortDay(r.day)}
+                <span className="tabular shrink-0 text-right text-caption text-muted">
+                  {r.kinds.map((k) => PR_SHORT[k]).join(' · ')} · {formatShortDay(r.day)}
                 </span>
               </li>
             ))}

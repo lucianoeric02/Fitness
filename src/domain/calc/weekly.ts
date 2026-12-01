@@ -1,8 +1,12 @@
 import { addDays, daysBetween, startOfWeek, type DayKey } from '@/lib/dates';
 import type { FoodEntry, WorkoutSession } from '@/domain/models';
+import { MIN_LOGGED_DAYS, nutritionAnalytics, trainingByWeek } from './analytics';
 
-/** Minimum logged days before nutrition consistency is reported. */
-export const MIN_NUTRITION_DAYS = 3;
+/**
+ * Current-week summary for the dashboard. Thin wrapper over the analytics
+ * functions so the dashboard and the weekly report can never disagree.
+ */
+export { MIN_LOGGED_DAYS as MIN_NUTRITION_DAYS };
 
 export interface WeekSummary {
   weekStart: DayKey;
@@ -11,8 +15,6 @@ export interface WeekSummary {
   daysElapsed: number;
   workoutsCompleted: number;
   trainingDays: number;
-  /** Planned workouts this week; null until weekly planning exists. */
-  workoutsPlanned: number | null;
   /** Null when there is not enough data to say anything honest. */
   nutrition: { daysLogged: number; daysElapsed: number; ratio: number } | null;
   nutritionDaysLogged: number;
@@ -26,23 +28,21 @@ export function weekBounds(today: DayKey, weekStartsOn: 0 | 1) {
 export function summarizeWeek(input: {
   today: DayKey;
   weekStartsOn: 0 | 1;
-  sessions: ReadonlyArray<Pick<WorkoutSession, 'day' | 'status'>>;
-  foodEntries: ReadonlyArray<Pick<FoodEntry, 'day'>>;
-  workoutsPlanned?: number | null;
+  sessions: ReadonlyArray<Pick<WorkoutSession, 'id' | 'day' | 'status'>>;
+  foodEntries: ReadonlyArray<Pick<FoodEntry, 'day' | 'nutrients'>>;
 }): WeekSummary {
   const { weekStart, weekEnd } = weekBounds(input.today, input.weekStartsOn);
-  const inWeek = (d: DayKey) => d >= weekStart && d <= input.today;
-  const completed = input.sessions.filter((s) => s.status === 'completed' && inWeek(s.day));
+  const inPast = input.sessions.filter((s) => s.day <= input.today);
+  const t = trainingByWeek(inPast, [], [weekStart])[0]!;
+  const n = nutritionAnalytics(input.foodEntries, [], weekStart, input.today);
   const daysElapsed = daysBetween(weekStart, input.today) + 1;
-  const loggedDays = new Set(input.foodEntries.filter((e) => inWeek(e.day)).map((e) => e.day)).size;
   return {
     weekStart,
     weekEnd,
     daysElapsed,
-    workoutsCompleted: completed.length,
-    trainingDays: new Set(completed.map((s) => s.day)).size,
-    workoutsPlanned: input.workoutsPlanned ?? null,
-    nutrition: loggedDays >= MIN_NUTRITION_DAYS ? { daysLogged: loggedDays, daysElapsed, ratio: loggedDays / daysElapsed } : null,
-    nutritionDaysLogged: loggedDays,
+    workoutsCompleted: t.sessions,
+    trainingDays: t.trainingDays,
+    nutrition: n.averages ? { daysLogged: n.loggedDays, daysElapsed, ratio: n.loggedDays / daysElapsed } : null,
+    nutritionDaysLogged: n.loggedDays,
   };
 }

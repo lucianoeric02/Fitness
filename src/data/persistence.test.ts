@@ -117,20 +117,20 @@ describe('backup', () => {
     expect(() => parseBackup(JSON.stringify({ format: 'iron-track-backup', version: 99, schemaVersion: 1, tables: {} }))).toThrow(/mais nova/);
   });
 
-  it('leaves current data intact when a restore fails', async () => {
+  it('rejects duplicate ids at parse time and keeps restore atomic', async () => {
     await onboard();
-    const bad = parseBackup(
-      JSON.stringify({
-        format: 'iron-track-backup',
-        version: 1,
-        schemaVersion: 1,
-        exportedAt: '',
-        // duplicate primary keys make bulkAdd fail mid-transaction
-        tables: { profile: [{ id: 'me', name: 'A' }], bodyWeights: [{ id: 'dup' }, { id: 'dup' }] },
-      }),
-    );
-    await expect(restoreBackup(bad)).rejects.toThrow();
+    const dup = {
+      format: 'iron-track-backup',
+      version: 1,
+      schemaVersion: 1,
+      exportedAt: '',
+      tables: { profile: [{ id: 'me', name: 'A' }], bodyWeights: [{ id: 'dup', day: '2026-11-25', weightKg: 80 }, { id: 'dup', day: '2026-11-26', weightKg: 81 }] },
+    };
+    expect(() => parseBackup(JSON.stringify(dup))).toThrow(/ID repetido/);
+    // Bypassing validation, a failing restore must still roll back completely.
+    await expect(restoreBackup(dup as unknown as Parameters<typeof restoreBackup>[0])).rejects.toThrow();
     expect((await getProfile())?.name).toBe('Rafael');
     expect(await db.bodyWeights.count()).toBe(1);
   });
+
 });

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState, LoadingScreen } from '@/components/ui/States';
 import type { BodyWeightEntry } from '@/domain/models';
+import { initialWeight } from '@/domain/calc/weight';
 import { useGoalViews, useWeightHistory } from '@/hooks/data';
 import { useToday } from '@/hooks/useToday';
 import { formatRelativeDay } from '@/lib/dates';
@@ -19,8 +20,7 @@ export function WeightHistoryPage() {
   const [sheet, setSheet] = useState<{ open: boolean; entry?: BodyWeightEntry }>({ open: false });
   if (weights === undefined || goals === undefined) return <LoadingScreen />;
 
-  const weightGoal = goals.find((g) => g.goal.kind === 'body_weight' && g.goal.status === 'active')?.goal;
-  const initial = weightGoal?.startValue ?? weights[weights.length - 1]?.weightKg;
+  const initial = initialWeight(goals.map((g) => g.goal), weights);
 
   return (
     <>

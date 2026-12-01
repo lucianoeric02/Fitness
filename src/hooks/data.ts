@@ -4,7 +4,7 @@
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/data/db';
-import { getPrimaryGoal, listBodyWeights, listMeasurements } from '@/data/repos/body';
+import { listBodyWeights, listMeasurements } from '@/data/repos/body';
 import { listGoals } from '@/data/repos/goals';
 import { getProfile, getSettings } from '@/data/repos/profile';
 import { getTargetForDay, listTargets } from '@/data/repos/targets';
@@ -64,14 +64,6 @@ export function useMeasurementHistory() {
 /** Composition entries, newest first. */
 export function useCompositionHistory() {
   return useLiveQuery(async () => (await db.bodyComposition.orderBy('day').toArray()).reverse(), []);
-}
-
-export function usePrimaryGoal() {
-  return useLiveQuery(() => getPrimaryGoal(), []);
-}
-
-export function useDaySessions(day: DayKey) {
-  return useLiveQuery(() => db.workoutSessions.where('day').equals(day).toArray(), [day]);
 }
 
 export interface GoalView {

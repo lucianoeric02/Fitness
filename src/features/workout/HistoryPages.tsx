@@ -12,9 +12,10 @@ import { EmptyState, ErrorState, LoadingScreen } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
 import { db } from '@/data/db';
 import { deleteSession } from '@/data/repos/sessions';
-import { activeDurationMs, newRecords, sessionStats, type PrKind } from '@/domain/calc/workout';
+import { activeDurationMs, sessionStats, type PrKind } from '@/domain/calc/workout';
+import { recordEvents } from '@/domain/calc/records';
 import { MUSCLE_LABELS } from '@/domain/exerciseCatalog';
-import type { MuscleGroup, SetRecord } from '@/domain/models';
+import type { MuscleGroup } from '@/domain/models';
 import { useSessionDetail } from '@/hooks/workout';
 import { formatLongDay, formatTime } from '@/lib/dates';
 import { formatNumber } from '@/lib/numbers';
@@ -70,30 +71,16 @@ export function HistoryPage() {
 
 const PR_LABELS: Record<PrKind, string> = { heaviest: 'maior carga', e1rm: 'melhor 1RM estimado', reps: 'mais repetições' };
 
-/** Records broken in this session per exercise, compared with sessions before it. */
+/** Records set in this session (same definition as Progress and the weekly report). */
 function useSessionRecords(sessionId: string | undefined) {
   return useLiveQuery(async () => {
     if (!sessionId) return [];
-    const session = await db.workoutSessions.get(sessionId);
-    if (!session) return [];
-    const items = await db.sessionExercises.where('sessionId').equals(sessionId).toArray();
-    const sets = await db.sets.where('sessionId').equals(sessionId).toArray();
-    const out: { name: string; kinds: PrKind[] }[] = [];
-    for (const item of items) {
-      const current = sets.filter((s) => s.sessionExerciseId === item.id);
-      if (!current.length) continue;
-      const others = await db.sessionExercises.where('exerciseId').equals(item.exerciseId).toArray();
-      const before: SetRecord[] = [];
-      for (const o of others) {
-        if (o.sessionId === sessionId) continue;
-        const s = await db.workoutSessions.get(o.sessionId);
-        if (!s || s.status !== 'completed' || s.startedAt >= session.startedAt) continue;
-        before.push(...(await db.sets.where('sessionExerciseId').equals(o.id).toArray()));
-      }
-      const kinds = newRecords(before, current);
-      if (kinds.length) out.push({ name: item.exerciseName, kinds });
-    }
-    return out;
+    const sessions = await db.workoutSessions.where('status').equals('completed').toArray();
+    const ids = sessions.map((s) => s.id);
+    const [items, sets] = await Promise.all([db.sessionExercises.where('sessionId').anyOf(ids).toArray(), db.sets.where('sessionId').anyOf(ids).toArray()]);
+    return recordEvents(sessions, items, sets)
+      .filter((r) => r.sessionId === sessionId)
+      .map((r) => ({ name: r.exercise, kinds: r.kinds }));
   }, [sessionId]);
 }
 

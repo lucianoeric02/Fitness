@@ -8,9 +8,9 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { EmptyState, LoadingScreen } from '@/components/ui/States';
 import { db } from '@/data/db';
 import { MIN_LOGGED_DAYS, nutritionAnalytics } from '@/domain/calc/analytics';
-import { useTargetForDay } from '@/hooks/data';
+import { useSettings, useTargetForDay } from '@/hooks/data';
 import { useToday } from '@/hooks/useToday';
-import { addDays, dayRange, parseDayKey } from '@/lib/dates';
+import { addDays, dayRange, parseDayKey, startOfWeek } from '@/lib/dates';
 import { formatNumber } from '@/lib/numbers';
 
 type Days = '7' | '14' | '30';
@@ -24,13 +24,15 @@ export function NutritionTab() {
     return { entries, targets };
   }, [today]);
   const target = useTargetForDay(today);
-  if (data === undefined || target === undefined) return <LoadingScreen />;
+  const settings = useSettings();
+  if (data === undefined || target === undefined || !settings) return <LoadingScreen />;
   const a = nutritionAnalytics(data.entries, data.targets, from, today);
 
-  // Weekly trend: last 4 blocks of 7 days, averages over logged days only.
+  // Weekly trend: last 4 calendar weeks (configured week start), averages over logged days only.
+  const thisWeek = startOfWeek(today, settings.weekStartsOn);
   const weeks = [3, 2, 1, 0].map((i) => {
-    const end = addDays(today, -7 * i);
-    const start = addDays(end, -6);
+    const start = addDays(thisWeek, -7 * i);
+    const end = i === 0 ? today : addDays(start, 6);
     return { start, end, a: nutritionAnalytics(data.entries, data.targets, start, end) };
   });
 
@@ -114,7 +116,7 @@ export function NutritionTab() {
                 <td className="py-2">
                   {parseDayKey(w.start).getDate()}/{parseDayKey(w.start).getMonth() + 1}–{parseDayKey(w.end).getDate()}/{parseDayKey(w.end).getMonth() + 1}
                 </td>
-                <td className="py-2 text-right">{w.a.loggedDays}/7</td>
+                <td className="py-2 text-right">{w.a.loggedDays}/{w.a.totalDays}</td>
                 <td className="py-2 text-right">{w.a.averages ? formatNumber(w.a.averages.kcal) : '—'}</td>
                 <td className="py-2 text-right">{w.a.averages ? `${formatNumber(w.a.averages.proteinG)} g` : '—'}</td>
               </tr>

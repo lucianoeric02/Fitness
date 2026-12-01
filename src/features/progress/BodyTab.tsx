@@ -12,7 +12,7 @@ import { LoadingScreen } from '@/components/ui/States';
 import { db } from '@/data/db';
 import { inRange, RANGE_LABELS, rangeStart, seriesChange, type RangeKey } from '@/domain/calc/analytics';
 import { evaluateGoal } from '@/domain/calc/goals';
-import { dailyWeights, movingAverage, weeklyRate } from '@/domain/calc/weight';
+import { dailyWeights, initialWeight, movingAverage, weeklyRate } from '@/domain/calc/weight';
 import { measurementKey, measurementLabel } from '@/domain/catalog';
 import { WeightSheet } from '@/features/body/WeightSheet';
 import { groupMeasurements } from '@/features/body/MeasurementsPage';
@@ -43,7 +43,7 @@ export function BodyTab() {
   const change = seriesChange(pts);
   const current = daily[daily.length - 1];
   const weightGoal = goals!.find((g) => g.goal.kind === 'body_weight' && g.goal.status === 'active')?.goal;
-  const initial = weightGoal?.startValue ?? daily[0]?.weightKg;
+  const initial = initialWeight(goals!.map((g) => g.goal), weights!);
   const evaluation = weightGoal ? evaluateGoal(weightGoal.startValue, current?.weightKg, weightGoal.targetValue) : null;
   const rate = weeklyRate(daily);
 

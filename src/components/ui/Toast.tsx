@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -37,6 +37,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     },
     [dismiss],
   );
+
+  // Persistence errors that escaped a screen's own handling are never silent.
+  useEffect(() => {
+    const onRejection = (e: PromiseRejectionEvent) => {
+      const name = (e.reason as { name?: string } | undefined)?.name ?? '';
+      if (/Dexie|Quota|Constraint|Abort|Transaction|Database|IndexedDB|DataError/i.test(name)) {
+        push('error', name.includes('Quota') ? 'Armazenamento cheio: o último registro não foi salvo.' : 'Não foi possível salvar. Tente novamente.');
+      }
+    };
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => window.removeEventListener('unhandledrejection', onRejection);
+  }, [push]);
 
   const api = useMemo<ToastApi>(
     () => ({

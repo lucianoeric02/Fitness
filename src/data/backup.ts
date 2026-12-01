@@ -1,4 +1,6 @@
-import { db, migrateGoalV1, PRIVATE_TABLES, TABLE_NAMES, type TableName } from '@/data/db';
+import { db, PRIVATE_TABLES, TABLE_NAMES, type TableName } from '@/data/db';
+import { upgradeBackupTables } from './migrations';
+import { RECORD_CHECKS, TABLE_LABELS } from './validateRecords';
 import { nowIso } from '@/lib/dates';
 
 export const BACKUP_FORMAT = 'iron-track-backup';
@@ -65,20 +67,36 @@ export function parseBackup(text: string): BackupFile {
   }
   if (!b.tables || typeof b.tables !== 'object') throw new BackupError('Backup sem dados.');
   const known = new Set<string>(TABLE_NAMES);
+  const problems: string[] = [];
   for (const [name, rows] of Object.entries(b.tables)) {
     if (!known.has(name)) throw new BackupError(`Tabela desconhecida no backup: ${name}.`);
     if (!Array.isArray(rows)) throw new BackupError(`Dados inválidos em ${name}.`);
-    for (const row of rows) {
+    const ids = new Set<string>();
+    rows.forEach((row, i) => {
       if (!row || typeof row !== 'object' || typeof (row as { id?: unknown }).id !== 'string') {
-        throw new BackupError(`Registro sem ID em ${name}.`);
+        problems.push(`${TABLE_LABELS[name as TableName] ?? name} #${i + 1}: registro sem ID`);
+        return;
       }
-    }
+      const id = (row as { id: string }).id;
+      if (ids.has(id)) problems.push(`${TABLE_LABELS[name as TableName] ?? name} #${i + 1}: ID repetido`);
+      ids.add(id);
+    });
   }
+  if (problems.length) throw new BackupError(`Backup com registros inválidos: ${problems.slice(0, 3).join('; ')}${problems.length > 3 ? ` (+${problems.length - 3})` : ''}. Nenhum dado foi alterado.`);
+
   const file = b as BackupFile;
-  // Older backups: bring records up to the current schema before import.
-  if (file.schemaVersion < 2 && file.tables.goals) {
-    file.tables.goals = file.tables.goals.map((g) => migrateGoalV1(g as Record<string, unknown>));
+  // Older backups: bring every table to the current schema, exactly like the DB upgrades do.
+  file.tables = upgradeBackupTables(file.tables as Record<string, unknown[]>, file.schemaVersion) as BackupFile['tables'];
+
+  for (const name of TABLE_NAMES) {
+    const check = RECORD_CHECKS[name];
+    if (!check) continue;
+    (file.tables[name] ?? []).forEach((row, i) => {
+      const why = check(row as Record<string, unknown>);
+      if (why) problems.push(`${TABLE_LABELS[name] ?? name} #${i + 1}: ${why}`);
+    });
   }
+  if (problems.length) throw new BackupError(`Backup com registros inválidos: ${problems.slice(0, 3).join('; ')}${problems.length > 3 ? ` (+${problems.length - 3})` : ''}. Nenhum dado foi alterado.`);
   return file;
 }
 

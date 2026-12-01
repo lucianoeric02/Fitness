@@ -88,3 +88,16 @@ export function summarizeWeights(entries: ReadonlyArray<Pick<BodyWeightEntry, 'd
     change7d: prior ? round(latest.weightKg - prior.weightKg, 2) : null,
   };
 }
+
+/**
+ * Initial weight rule (single source of truth): the starting value of the
+ * active body-weight goal; without one, the oldest weigh-in.
+ */
+export function initialWeight(
+  goals: ReadonlyArray<{ kind: string; status: string; startValue?: number }>,
+  entries: ReadonlyArray<Pick<BodyWeightEntry, 'day' | 'weightKg'>>,
+): number | undefined {
+  const goal = goals.find((g) => g.kind === 'body_weight' && g.status === 'active');
+  if (goal?.startValue !== undefined) return goal.startValue;
+  return dailyWeights(entries)[0]?.weightKg;
+}

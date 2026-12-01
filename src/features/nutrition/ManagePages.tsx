@@ -15,7 +15,7 @@ import { useToast } from '@/components/ui/Toast';
 import { db } from '@/data/db';
 import { applyMealTemplate, createMealTemplate, deleteMealTemplate, duplicateMealTemplate, updateMealTemplate } from '@/data/repos/foodLog';
 import { addMeal, createFood, moveMeal, newServing, removeFood, removeMeal, toggleFavorite, updateFood, updateMeal, type FoodInput } from '@/data/repos/foods';
-import { scaleNutrients, validateFoodNutrients } from '@/domain/calc/nutrition';
+import { scaleNutrients, templateNutrients, validateFoodNutrients } from '@/domain/calc/nutrition';
 import { FOOD_CATEGORY_LABELS } from '@/domain/foodCatalog';
 import type { Food, FoodCategory, FoodServing, FoodUnit, MealDefinition, MealTemplate, MealTemplateItem } from '@/domain/models';
 import { validateText } from '@/domain/validation';
@@ -253,11 +253,7 @@ export function TemplatesPage() {
   const toast = useToast();
   const navigate = useNavigate();
   if (templates === undefined || foods === undefined) return <LoadingScreen />;
-  const kcalOf = (t: MealTemplate) =>
-    t.items.reduce((acc, i) => {
-      const f = foods.find((x) => x.id === i.foodId);
-      return acc + (f ? scaleNutrients(f.per100g, i.grams).kcal : 0);
-    }, 0);
+  const kcalOf = (t: MealTemplate) => templateNutrients(t.items, foods).totals.kcal;
 
   return (
     <>
@@ -340,15 +336,7 @@ function TemplateEditor({ template, foods, meals }: { template: MealTemplate; fo
 
   const setItems = (items: MealTemplateItem[]) => updateMealTemplate(template.id, { items });
   const editingFood = editingIdx !== null ? foods.find((f) => f.id === template.items[editingIdx]?.foodId) ?? null : null;
-  const total = template.items.reduce(
-    (acc, i) => {
-      const f = foods.find((x) => x.id === i.foodId);
-      if (!f) return acc;
-      const n = scaleNutrients(f.per100g, i.grams);
-      return { kcal: acc.kcal + n.kcal, proteinG: acc.proteinG + n.proteinG, carbsG: acc.carbsG + n.carbsG, fatG: acc.fatG + n.fatG };
-    },
-    { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 },
-  );
+  const total = templateNutrients(template.items, foods).totals;
 
   return (
     <>

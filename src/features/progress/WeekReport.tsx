@@ -15,7 +15,8 @@ import { useToday } from '@/hooks/useToday';
 import { addDays, formatShortDay, startOfWeek, type DayKey } from '@/lib/dates';
 import { formatNumber, formatSigned, formatVolumeMl } from '@/lib/numbers';
 import { formatGoalValue } from '@/features/goals/GoalProgress';
-import { recordsTimeline, useTrainingData } from './TrainingTab';
+import { PR_SHORT, useTrainingData } from './TrainingTab';
+import { recordEvents } from '@/domain/calc/records';
 import { weekPlanStats } from '@/domain/calc/planning';
 import { usePlan } from '@/hooks/planning';
 
@@ -49,7 +50,7 @@ export function WeekReport() {
   const t = trainingByWeek(training.sessions, training.sets, [weekStart])[0]!;
   const n = nutritionAnalytics(data.food, data.targets, weekStart, until);
   const h = hydrationAverages(data.water, weekStart, until);
-  const records = recordsTimeline(training).filter((r) => r.day >= weekStart && r.day <= until);
+  const records = recordEvents(training.sessions, training.items, training.sets).filter((r) => r.day >= weekStart && r.day <= until);
   const active = goals.filter((g) => g.goal.status === 'active').sort((a, b) => Number(b.goal.isPrimary) - Number(a.goal.isPrimary));
 
   return (
@@ -106,7 +107,7 @@ export function WeekReport() {
           {t.sessions} treino{t.sessions === 1 ? '' : 's'} concluído{t.sessions === 1 ? '' : 's'} em {t.trainingDays} dia{t.trainingDays === 1 ? '' : 's'}
           {t.sessions > 0 && <>; {t.sets} séries válidas; volume {formatNumber(t.volumeKg)} kg</>}.
         </Line>
-        {records.length > 0 && <Line>Recordes: {records.map((r) => `${r.exercise} (1RM ~${formatNumber(r.e1rm, 1)} kg)`).join('; ')}.</Line>}
+        {records.length > 0 && <Line>Recordes: {records.map((r) => `${r.exercise} (${r.kinds.map((k) => PR_SHORT[k]).join(', ')})`).join('; ')}.</Line>}
       </Section>
 
       <Section title="Nutrição">
